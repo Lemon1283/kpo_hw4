@@ -1,0 +1,10 @@
+/build/
+*.db
+*.db-shm
+*.db-wal
+.DS_Store
+__pycache__/
+/.idea/
+/cmake-build-*/
+/VyshMarket.zip
+/КПО-ДЗ-4-ВышМаркет.pdf
