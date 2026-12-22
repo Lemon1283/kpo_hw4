@@ -1,0 +1,385 @@
+{
+  "info": {
+    "name": "ВышМаркет · ДЗ 4",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://127.0.0.1:8080"
+    },
+    {
+      "key": "user",
+      "value": "demo"
+    },
+    {
+      "key": "orderId",
+      "value": "1"
+    },
+    {
+      "key": "attempt",
+      "value": "0"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Создать счёт",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "{{user}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/accounts",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"user\", pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const data = pm.response.json();",
+              "pm.test(\"Проверка ответа\", () => pm.expect(data.balance === 0).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 Пополнить счёт",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "{{user}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/accounts/top-up",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 1000\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test(\"Проверка ответа\", () => pm.expect(data.balance === 1000).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 Баланс до покупки",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "{{user}}"
+          }
+        ],
+        "url": "{{base}}/accounts/balance"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test(\"Проверка ответа\", () => pm.expect(data.balance === 1000).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 Заказ · успех",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "{{user}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"Кружка «Сдал КПО»\",\n  \"amount\": 300\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const data = pm.response.json();",
+              "pm.test(\"Проверка ответа\", () => pm.expect(data.status === \"NEW\").to.be.true);",
+              "pm.collectionVariables.set(\"orderId\", data.id);",
+              "pm.collectionVariables.set(\"attempt\", 0);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 Статус · FINISHED",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "{{user}}"
+          }
+        ],
+        "url": "{{base}}/orders/{{orderId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "const n = Number(pm.collectionVariables.get(\"attempt\"));",
+              "if (data.status === \"NEW\" && n < 20) {",
+              "  pm.collectionVariables.set(\"attempt\", n + 1);",
+              "  setTimeout(() => pm.execution.setNextRequest(pm.info.requestId), 300);",
+              "} else {",
+              "  pm.test(\"Проверка ответа\", () => pm.expect(data.status === \"FINISHED\").to.be.true);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 Заказ · не хватает денег",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "{{user}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"Кружка «Сдал КПО»\",\n  \"amount\": 701\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const data = pm.response.json();",
+              "pm.test(\"Проверка ответа\", () => pm.expect(data.status === \"NEW\").to.be.true);",
+              "pm.collectionVariables.set(\"orderId\", data.id);",
+              "pm.collectionVariables.set(\"attempt\", 0);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 Статус · CANCELLED",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "{{user}}"
+          }
+        ],
+        "url": "{{base}}/orders/{{orderId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "const n = Number(pm.collectionVariables.get(\"attempt\"));",
+              "if (data.status === \"NEW\" && n < 20) {",
+              "  pm.collectionVariables.set(\"attempt\", n + 1);",
+              "  setTimeout(() => pm.execution.setNextRequest(pm.info.requestId), 300);",
+              "} else {",
+              "  pm.test(\"Проверка ответа\", () => pm.expect(data.status === \"CANCELLED\").to.be.true);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 Заказ · нет счёта",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "other-{{user}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{base}}/orders",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"description\": \"Кружка «Сдал КПО»\",\n  \"amount\": 1\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "const data = pm.response.json();",
+              "pm.test(\"Проверка ответа\", () => pm.expect(data.status === \"NEW\").to.be.true);",
+              "pm.collectionVariables.set(\"orderId\", data.id);",
+              "pm.collectionVariables.set(\"attempt\", 0);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 Статус · CANCELLED",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "other-{{user}}"
+          }
+        ],
+        "url": "{{base}}/orders/{{orderId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "const n = Number(pm.collectionVariables.get(\"attempt\"));",
+              "if (data.status === \"NEW\" && n < 20) {",
+              "  pm.collectionVariables.set(\"attempt\", n + 1);",
+              "  setTimeout(() => pm.execution.setNextRequest(pm.info.requestId), 300);",
+              "} else {",
+              "  pm.test(\"Проверка ответа\", () => pm.expect(data.status === \"CANCELLED\").to.be.true);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 Список своих заказов",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "{{user}}"
+          }
+        ],
+        "url": "{{base}}/orders"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test(\"Проверка ответа\", () => pm.expect(data.length === 2).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 Итоговый баланс",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "X-User-Id",
+            "value": "{{user}}"
+          }
+        ],
+        "url": "{{base}}/accounts/balance"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const data = pm.response.json();",
+              "pm.test(\"Проверка ответа\", () => pm.expect(data.balance === 700).to.be.true);"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
